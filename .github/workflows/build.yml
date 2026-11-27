@@ -15,15 +15,15 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleDebug
-      - run: cp app/build/outputs/apk/debug/app-debug.apk low-frequency-detector-v1.0.apk
+      - run: cp app/build/outputs/apk/debug/app-debug.apk low-frequency-detector-v1.1.apk
       - uses: actions/upload-artifact@v4
         with:
           name: lowfreq-apk
-          path: low-frequency-detector-v1.0.apk
+          path: low-frequency-detector-v1.1.apk
       - name: Publish APK
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.0.0 >/dev/null 2>&1 || gh release create v1.0.0 --target "$GITHUB_SHA" --title "低频噪声与振动检测 v1.0" --notes "个人测试版，调试签名，未经真机验证。"
-          gh release upload v1.0.0 low-frequency-detector-v1.0.apk --clobber
+          gh release view v1.1.0 >/dev/null 2>&1 || gh release create v1.1.0 --target "$GITHUB_SHA" --title "低频噪声与振动检测 v1.1" --notes "个人测试版，调试签名，未经真机验证。"
+          gh release upload v1.1.0 low-frequency-detector-v1.1.apk --clobber
