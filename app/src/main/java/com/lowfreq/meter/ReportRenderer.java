@@ -1,7 +1,7 @@
 package com.lowfreq.meter;
 import android.graphics.*;import android.os.Build;import java.util.*;
 final class ReportRenderer {
- static final int W=1080,H=2380,NAVY=0xff102d55,BLUE=0xff175dc4,GREEN=0xff008577,ORANGE=0xffc77813,GRAY=0xff64748b,INK=0xff26364b;
+ static final int W=1080,H=2535,NAVY=0xff102d55,BLUE=0xff175dc4,GREEN=0xff008577,ORANGE=0xffc77813,GRAY=0xff64748b,INK=0xff26364b;
  final Bitmap bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888); final Canvas c=new Canvas(bitmap); final Paint p=new Paint(3);
  ReportRenderer(){c.scale(2,2);c.drawColor(0xffedf2f8);}
  void rect(float x,float y,float w,float h,int color){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}
@@ -35,6 +35,6 @@ final class ReportRenderer {
  card(16,1721,510,276,"全程瀑布频谱 · 分段峰值");heat(all,31,1771,480,156);
  card(538,1721,526,276,"全程 RMS 趋势 · 分段峰值");axes(603,1775,442,150,0,upper(rs),"起始段","末段");curve(rs,603,1775,442,150,0,upper(rs),GREEN);text("每段最多 "+Monitor.overview.span+" 个窗口 · m/s²",553,1975,15,GRAY);
  card(16,2009,1048,312,"12  检测总结及建议");lines(Monitor.analysisText,31,2060,17,INK,496);String summary=Monitor.summaryText.isEmpty()?"阶段性报告 · 检测尚未结束\n建议对比床架、地板及设备关闭后的记录。":Monitor.summaryText.split("噪声类型：")[0];lines(summary,550,2060,15,INK,490);
- lines("说明：手机麦克风及加速度传感器未经专业校准。相对频谱不是声压级；检测结果不能认定法定超标或具体噪声源。",25,2346,15,GRAY,1030);return bitmap;}
+ card(16,2333,1048,135,"人耳听觉范围与仪器分析范围");lines(NoiseType.HEARING_GUIDE,30,2387,17,INK,1015);lines("说明：手机麦克风及加速度传感器未经专业校准。相对频谱不是声压级；检测结果不能认定法定超标或具体噪声源。",25,2496,15,GRAY,1030);return bitmap;}
  static void location(Bitmap b,android.location.Location l){Canvas c=new Canvas(b);c.scale(2,2);Paint p=new Paint(3);p.setColor(Color.WHITE);p.setTextSize(15);c.drawText(String.format(Locale.US,"保存时位置：%.6f, %.6f · 精度约 %d m",l.getLatitude(),l.getLongitude(),Math.round(l.getAccuracy())),520,105,p);}
 }
