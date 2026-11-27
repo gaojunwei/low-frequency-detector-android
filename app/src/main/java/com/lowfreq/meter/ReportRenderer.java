@@ -1,0 +1,40 @@
+package com.lowfreq.meter;
+import android.graphics.*;import android.os.Build;import java.util.*;
+final class ReportRenderer {
+ static final int W=1080,H=2380,NAVY=0xff102d55,BLUE=0xff175dc4,GREEN=0xff008577,ORANGE=0xffc77813,GRAY=0xff64748b,INK=0xff26364b;
+ final Bitmap bitmap=Bitmap.createBitmap(W*2,H*2,Bitmap.Config.ARGB_8888); final Canvas c=new Canvas(bitmap); final Paint p=new Paint(3);
+ ReportRenderer(){c.scale(2,2);c.drawColor(0xffedf2f8);}
+ void rect(float x,float y,float w,float h,int color){p.setColor(color);c.drawRect(x,y,x+w,y+h,p);}
+ void text(String s,float x,float y,float size,int color){p.setColor(color);p.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));p.setTextSize(size);c.drawText(s,x,y,p);}
+ void lines(String s,float x,float y,float size,int color,float width){p.setTextSize(size);for(String line:s.split("\n")){while(line.length()>0){int n=p.breakText(line,true,width,null);if(n<=0)n=1;text(line.substring(0,n),x,y,size,color);line=line.substring(n);y+=size+8;}}}
+ void card(int x,int y,int w,int h,String title){p.setColor(Color.WHITE);c.drawRoundRect(x,y,x+w,y+h,12,12,p);rect(x+1,y+1,w-2,35,0xffdce9f8);text(title,x+14,y+26,22,NAVY);}
+ String num(double v){return Double.isFinite(v)?String.format(Locale.US,"%.5f",v):"不可用";}
+ String hz(double v){return v>0?String.format(Locale.US,"%.0f Hz",v):"不可用";}
+ String db(double v){return String.format(Locale.US,"%.1f dBFS",v);}
+ void line(float x,float y,float xx,float yy,int color){p.setColor(color);p.setStrokeWidth(1.7f);c.drawLine(x,y,xx,yy,p);}
+ float yy(double v,double min,double max,int y,int h){return y+h-(float)Math.max(0,Math.min(1,(v-min)/(max-min)))*h;}
+ void axes(int x,int y,int w,int h,double lo,double hi,String first,String last){for(int i=0;i<=4;i++){float q=y+h*i/4f;line(x,q,x+w,q,0xffdce4ef);text(String.format(Locale.US,"%.3g",hi-(hi-lo)*i/4),x-58,q+4,12,GRAY);}text(first,x,y+h+20,13,GRAY);p.setTextSize(13);text(last,x+w-p.measureText(last),y+h+20,13,GRAY);}
+ void curve(double[] a,int x,int y,int w,int h,double lo,double hi,int color){for(int i=1;i<a.length;i++)if(Double.isFinite(a[i])&&Double.isFinite(a[i-1]))line(x+w*(i-1)/(float)Math.max(1,a.length-1),yy(a[i-1],lo,hi,y,h),x+w*i/(float)Math.max(1,a.length-1),yy(a[i],lo,hi,y,h),color);}
+ double upper(double[] a){double m=.01;for(double v:a)if(Double.isFinite(v))m=Math.max(m,v);return m;}
+ void heat(double[][] a,int x,int y,int w,int h){if(a.length==0){text("暂无数据",x,y+25,16,GRAY);return;}for(int i=0;i<a.length;i++)for(int j=0;j<a[i].length;j++){float q=(float)Math.max(0,Math.min(1,(a[i][j]+120)/100));rect(x+w*j/(float)a[i].length,y+h*i/(float)a.length,w/(float)a[i].length+.5f,h/(float)a.length+.5f,Color.HSVToColor(new float[]{240*(1-q),.85f,.25f+.75f*q}));}text("5 Hz",x,y+h+18,13,GRAY);text("500 Hz · 上旧下新",x+w-133,y+h+18,13,GRAY);for(int j=0;j<100;j++){float q=j/99f;rect(x+j*w/100f,y+h+26,w/100f+1,7,Color.HSVToColor(new float[]{240*(1-q),.85f,.25f+.75f*q}));}text("-120 dBFS",x,y+h+49,12,GRAY);text("-20 dBFS",x+w-70,y+h+49,12,GRAY);}
+ static Bitmap render(){return new ReportRenderer().draw();}
+ Bitmap draw(){rect(0,0,W,116,NAVY);text("低频噪声与振动检测报告",28,49,36,Color.WHITE);text("完整检测记录 · App V1.6 · "+ReportExport.date(System.currentTimeMillis()),28,83,19,0xffdce9f8);
+ // Location is drawn only after permission and a fresh fix, in reserved header area.
+ card(16,128,390,286,"01  检测基础信息");lines(ReportExport.times()+"\n设备："+Build.MANUFACTURER+" "+Build.MODEL+"\nAndroid "+Build.VERSION.RELEASE+" · App V1.6\n音频采样：8000 Hz / 16 bit\n振动采样："+hz(Monitor.rate),30,182,17,INK,360);
+ card(418,128,646,286,"02  综合分析结论");text(Monitor.noise.type(),434,187,29,ORANGE);lines(Monitor.noise.describe().replaceFirst("噪声类型：[^\\n]*\\n",""),434,218,17,INK,610);double[] fractions=Monitor.noise.fractions();int[] colors={0xff8c69c4,BLUE,GREEN,ORANGE};int pos=434;for(int i=0;i<4;i++){int w=(int)Math.round(fractions[i]*610);rect(pos,315,w,12,colors[i]);pos+=w;}lines("频段分类为自定义规则，主导阈值60%；不代表声源已确认。",434,350,16,GRAY,610);
+ card(16,426,1048,156,"03  核心检测指标");String[] names={"声音主频（5–500Hz）","振动主频","相对峰值强度","实时振动 RMS"};double peak=Monitor.peak;String[] vals={hz(peak),hz(Monitor.vp),peak>=5&&peak<=500?db(Monitor.spectrum[(int)peak-5]):"不可用",Monitor.rate>0?num(Monitor.rms)+" m/s²":"不可用"};for(int i=0;i<4;i++){int x=30+i*260;text(names[i],x,492,17,GRAY);text(vals[i],x,541,24,i==1?GREEN:BLUE);}
+ card(16,594,510,246,"04  振动 RMS 统计（m/s²）");RmsStats st=Monitor.reportStats;Analysis an=Monitor.reportAnalysis;lines("实时："+(Monitor.rate>0?num(Monitor.rms):"不可用")+"\n平均："+(st!=null&&st.n>0?num(st.sum/st.n):"不可用")+"\n中位数："+(st!=null?num(st.quantile(.5)):"不可用")+"\nP95："+(st!=null?num(st.quantile(.95)):"不可用")+"\n最大："+(an!=null&&an.vibCount>0?num(an.max):"不可用"),34,649,23,INK,480);
+ card(538,594,526,246,"05  分频段振动强度（m/s²）");text("2–20 Hz",554,664,22,GRAY);text(num(Monitor.bandLow),760,664,30,GREEN);text("20–80 Hz",554,718,22,GRAY);text(num(Monitor.bandHigh),760,718,30,GREEN);lines("当前有效窗口；超过实际采样率支持范围则不可用。",554,765,17,GRAY,490);
+ card(16,852,390,305,"06  数据质量与干扰");lines("有效音频窗口："+(an==null?0:an.count)+"\n有效振动窗口："+(st==null?0:st.n)+"\n疑似动作窗口："+(st==null?0:st.moves)+(st!=null&&st.n>0?String.format(Locale.US,"（%.1f%%）",100.0*st.moves/st.n):"")+"\n动作数据未剔除\n"+(Monitor.motion?"当前窗口疑似动作干扰":"当前窗口未标记动作"),30,908,19,INK,355);
+ card(418,852,646,305,"07  声音频谱（5–500 Hz）");text("实时",475,905,16,BLUE);text("平均",560,905,16,GREEN);text("最大保持",645,905,16,ORANGE);axes(485,927,555,126,-120,0,"5 Hz","500 Hz");curve(Monitor.maxSpec,485,927,555,126,-120,0,ORANGE);curve(Monitor.avg,485,927,555,126,-120,0,GREEN);curve(Monitor.spectrum,485,927,555,126,-120,0,BLUE);double[] sp=Monitor.spectrum;ArrayList<Integer> peaks=new ArrayList<>();for(int i=0;i<sp.length;i++)if((i==0||sp[i]>sp[i-1])&&(i==sp.length-1||sp[i]>=sp[i+1]))peaks.add(i);peaks.sort((i,j)->Double.compare(sp[j],sp[i]));StringBuilder pk=new StringBuilder("前三峰值：");for(int i=0;i<Math.min(3,peaks.size());i++){int k=peaks.get(i);pk.append(k+5).append("Hz ").append(db(sp[k])).append("   ");float px=485+555*k/(float)(sp.length-1),py=yy(sp[k],-120,0,927,126);p.setColor(ORANGE);c.drawCircle(px,py,4,p);text(""+(k+5),px,Math.max(921,py-8),12,ORANGE);}lines(pk.toString(),435,1102,15,INK,610);
+ card(16,1169,510,280,"08  瀑布频谱 · 最近60窗口");heat(Monitor.waterfall,31,1220,480,161);
+ card(538,1169,526,280,"09  振动频谱 · 三轴幅值 m/s²");double[] vs=Monitor.vs;double vh=upper(vs);axes(603,1225,442,155,0,vh,"2 Hz",Math.max(2,vs.length+1)+" Hz");curve(vs,603,1225,442,155,0,vh,GREEN);text("振动主频："+hz(Monitor.vp),555,1426,17,GREEN);
+ card(16,1461,510,248,"10  Z轴波形 · 去均值 m/s²");double[] v=Monitor.vibration;axes(80,1515,426,125,-.1,.1,"首样本","末样本");curve(v,80,1515,426,125,-.1,.1,GREEN);text("固定 ±0.1 m/s²，超出截断",30,1687,15,GRAY);
+ card(538,1461,526,248,"11  RMS 趋势 · 最近300有效窗口");double[] tr=Monitor.rmsTrend;axes(603,1515,442,125,0,upper(tr),"早","最新");curve(tr,603,1515,442,125,0,upper(tr),GREEN);text("单位 m/s² · 按窗口顺序",553,1687,15,GRAY);
+ ArrayList<Overview.Bin> bins=Monitor.overview.all();double[][] all=new double[bins.size()][];double[] rs=new double[bins.size()];for(int i=0;i<bins.size();i++){all[i]=bins.get(i).spectrum;rs[i]=bins.get(i).rms;}
+ card(16,1721,510,276,"全程瀑布频谱 · 分段峰值");heat(all,31,1771,480,156);
+ card(538,1721,526,276,"全程 RMS 趋势 · 分段峰值");axes(603,1775,442,150,0,upper(rs),"起始段","末段");curve(rs,603,1775,442,150,0,upper(rs),GREEN);text("每段最多 "+Monitor.overview.span+" 个窗口 · m/s²",553,1975,15,GRAY);
+ card(16,2009,1048,312,"12  检测总结及建议");lines(Monitor.analysisText,31,2060,17,INK,496);String summary=Monitor.summaryText.isEmpty()?"阶段性报告 · 检测尚未结束\n建议对比床架、地板及设备关闭后的记录。":Monitor.summaryText.split("噪声类型：")[0];lines(summary,550,2060,15,INK,490);
+ lines("说明：手机麦克风及加速度传感器未经专业校准。相对频谱不是声压级；检测结果不能认定法定超标或具体噪声源。",25,2346,15,GRAY,1030);return bitmap;}
+ static void location(Bitmap b,android.location.Location l){Canvas c=new Canvas(b);c.scale(2,2);Paint p=new Paint(3);p.setColor(Color.WHITE);p.setTextSize(15);c.drawText(String.format(Locale.US,"保存时位置：%.6f, %.6f · 精度约 %d m",l.getLatitude(),l.getLongitude(),Math.round(l.getAccuracy())),520,105,p);}
+}
